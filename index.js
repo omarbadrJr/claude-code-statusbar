@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/**
+ * Claude Code Custom Status Line
+ *
+ * Layout:
+ *   [🤖 model (effort/thinking)]  [📁 working_dir]  [📊 tokens]  [🧠 42% Context]  [🌿 main +1 ~2 ?3]  [⚡ 3 agents]  [🕒 14:04]
+ *
+ * Reads session JSON from stdin, constructs the status bar, and writes it to stdout.
+ */
+
+const { execSync } = require('child_process');
+
+// ── ANSI helpers ────────────────────────────────────────────────────────────
+const c = {
+    reset: '\x1b[0m',
+    bold: '\x1b[1m',
+    dim: '\x1b[2m',
+    red: '\x1b[31m',
+    green: '\x1b[32m',
+    yellow: '\x1b[33m',
+    blue: '\x1b[34m',
+    magenta: '\x1b[35m',
+    cyan: '\x1b[36m',
+    gray: '\x1b[90m',
+    white: '\x1b[37m',
+    orange: '\x1b[38;5;208m',
+};
+
+function paint(text, ...styles) {
+    return styles.join('') + text + c.reset;
+}
+
+// ── Safe accessors ──────────────────────────────────────────────────────────
+function get(obj, path, fallback = undefined) {
+    return path.split('.').reduce((o, k) => (o != null ? o[k] : undefined), obj) ?? fallback;
+}
+
+function formatTokens(num) {
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
+    return String(num);
+}
+
+function safeExec(cmd, cwd, timeout = 2000, trim = true) {
+    try {
+        const res = execSync(cmd, { encoding: 'utf-8', cwd, timeout, stdio: ['pipe', 'pipe', 'pipe'] });
+        return trim ? res.trim() : res;
+    } catch {
+        return '';
+    }
+}
+
+// ── Read stdin ──────────────────────────────────────────────────────────────
+let input = '';
+process.stdin.setEncoding('utf-8');
+process.stdin.on('data', (chunk) => { input += chunk; });
+process.stdin.on('end', () => {
+    let data = {};
+    try { data = JSON.parse(input || '{}'); } catch { data = {}; }
+
+    const segments = [];
+    const cwd = get(data, 'cwd') || get(data, 'workspace.current_dir') || process.cwd();
+
+    // ─── 1. Model + Effort / Thinking ──────────────────────────────────────
+    {
+        const modelName = get(data, 'model.display_name')
+            || get(data, 'model.id')
+            || 'claude';
+
+        const parts = [modelName];
+        const effortLevel = get(data, 'effort.level') || get(data, 'model.effort');
+        const thinkingBudget = get(data, 'model.thinking') || get(data, 'model.thinking_budget');
+
+        if (thinkingBudget) {
+            parts.push('thinking');
+        } else if (effortLevel) {
+            parts.push(effortLevel);
+        }
+
+        const label = parts.length > 1 ? `${parts[0]} (${parts[1]})` : parts[0];
+        segments.push(paint(`🤖 ${label}`, c.cyan, c.bold));
+    }
+
+    // ─── 2. Working Directory ──────────────────────────────────────────────
+    {
+        const dirName = cwd.split('/').filter(Boolean).pop() || cwd;
+        segments.push(paint(`📁 ${dirName}`, c.blue));
+    }
+
+    // ─── 3. Usage (session tokens) ────────────────────────────────────────
+    {
+        const inputTokens = get(data, 'context_window.total_input_tokens', 0) || 0;
+        const outputTokens = get(data, 'context_window.total_output_tokens', 0) || 0;
+        const totalTokens = get(data, 'usage.total_tokens')
+            ?? get(data, 'current_usage.total_tokens')
+            ?? (inputTokens + outputTokens);
+        const total = Number(totalTokens) || 0;
+
+        let tokenStr;
+        if (total === 0 && inputTokens === 0 && outputTokens === 0) {
+            tokenStr = '0 tokens';
+        } else if (inputTokens > 0 || outputTokens > 0) {
+            tokenStr = `${formatTokens(inputTokens)}↓ ${formatTokens(outputTokens)}↑`;
+        } else {
+            tokenStr = `${formatTokens(total)} tokens`;
+        }
+
+        segments.push(paint(`📊 ${tokenStr}`, c.yellow));
+    }
+
+    // ─── 4. Context Window ────────────────────────────────────────────────
+    {
+        let pct = get(data, 'context_window.used_percentage')
+            ?? get(data, 'current_usage.context_window_pct');
+
+        if (pct == null) {
+            const used = (get(data, 'context_window.total_input_tokens', 0) || 0)
+                + (get(data, 'context_window.total_output_tokens', 0) || 0);
+            const total = get(data, 'context_window.context_window_size', 0) || 0;
+            pct = total > 0 ? (used / total) * 100 : 0;
+        }
+
+        const rounded = Math.round(Number(pct) || 0);
+        const color = rounded < 50 ? c.green : rounded < 80 ? c.yellow : c.red;
+        segments.push(paint(`🧠 ${rounded}% Context`, color, c.bold));
+    }
+
+    // ─── 5. Git: Branch + Staged/Modified/Untracked (Right after Context) ──
+    {
+        const branch = get(data, 'workspace.git_branch')
+            || safeExec('git branch --show-current', cwd)
+            || '';
+
+        if (branch) {
+            // Don't trim: leading space in git porcelain represents unstaged/worktree status!
+            const porcelain = safeExec('git status --porcelain', cwd, 2000, false);
+            let staged = 0, modified = 0, untracked = 0;
+
+            if (porcelain) {
+                for (const line of porcelain.split('\n')) {
+                    if (!line || line.length < 2) continue;
+                    const x = line[0]; // index (staged)
+                    const y = line[1]; // worktree (modified)
+
+                    if (x === '?' && y === '?') {
+                        untracked++;
+                    } else {
+                        if (x !== ' ') staged++;
+                        if (y !== ' ') modified++;
+                    }
+                }
+            }
+
+            // Branch name in bold cyan accent
+            let gitStr = `🌿 ${paint(branch, c.cyan, c.bold)}`;
+            const indicators = [];
+            if (staged > 0) indicators.push(paint(`+${staged}`, c.green));
+            if (modified > 0) indicators.push(paint(`~${modified}`, c.yellow));
+            if (untracked > 0) indicators.push(paint(`?${untracked}`, c.red));
+
+            if (indicators.length > 0) {
+                gitStr += ' ' + indicators.join(' ');
+            }
+
+            segments.push(gitStr);
+        }
+    }
+
+    // ─── 6. Running Agents ────────────────────────────────────────────────
+    {
+        const agentsArr = get(data, 'agents');
+        const agentCount = get(data, 'agent_count')
+            ?? get(data, 'subagents.count')
+            ?? get(data, 'subagents.active');
+        let count = 0;
+
+        if (Array.isArray(agentsArr)) {
+            count = agentsArr.length;
+        } else if (agentCount != null) {
+            count = Number(agentCount) || 0;
+        } else {
+            const psOutput = safeExec("pgrep -f 'claude' | wc -l", cwd, 1500);
+            const psCount = parseInt(psOutput, 10) || 0;
+            count = Math.max(0, psCount - 1);
+        }
+
+        const color = count === 0 ? c.gray : count <= 3 ? c.green : c.orange;
+        const label = count === 1 ? '1 agent' : `${count} agents`;
+        segments.push(paint(`⚡ ${label}`, color));
+    }
+
+    // ─── 7. Current Time (HH:MM) ─────────────────────────────────────────
+    {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        segments.push(paint(`🕒 ${hh}:${mm}`, c.white));
+    }
+
+    // ── Render ────────────────────────────────────────────────────────────
+    console.log(segments.join(paint('  ', c.dim)));
+});
