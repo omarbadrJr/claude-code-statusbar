@@ -5,7 +5,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 ## Preview
 
 ```
-🤖 claude-Fable-5 (high)  📁 my-project  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main +2 ~1 ?3  ⚡ 2 agents  🕒 14:32
+🤖 claude-Fable-5 (high)  📁 my-project  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) +1 ~2 ?3  ⚡ 2 agents  💾 45MB  🕒 14:32
 ```
 
 ## Features
@@ -16,27 +16,23 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 📁 **Working Directory** | Basename of the current working directory |
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
-| 🌿 **Git** | Branch name + staged (+), modified (~), untracked (?) counts |
+| 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) counts |
 | ⚡ **Agents** | Running subagent count (from session data or process inspection) |
+| 💾 **Memory** | Node.js process RSS in MB with color coding (green <100MB, yellow <256MB, red ≥256MB) |
 | 🕒 **Time** | Current time in HH:MM format |
 
 ## Installation
 
-### Option 1: Global (recommended)
+### Global installation (recommended)
 
-```bash
-# Clone or download index.js to a permanent location
-git clone https://github.com/yourusername/claude-code-statusbar.git
-cd claude-code-statusbar
+Clone or copy the repository to a permanent location, then add the status-line object below to `~/.claude/settings.json` (or the Windows equivalent described below). Merge it with existing JSON instead of appending a second top-level object.
 
-# Add to Claude Code settings
-cat >> ~/.claude/settings.json << 'EOF'
+```json
 {
   "statusLine": {
-    "command": "node /full/path/to/claude-code-statusbar/index.js"
+    "command": "node /absolute/path/to/claude-code-statusbar/index.js"
   }
 }
-EOF
 ```
 
 ### Option 2: Project-local
@@ -50,6 +46,37 @@ Add to your project's `.claude/settings.json`:
   }
 }
 ```
+
+## Agent Setup by Operating System
+
+Use an absolute path to `index.js` in Claude Code settings. Configure `~/.claude/settings.json` for all projects, or `.claude/settings.json` for one project.
+
+### macOS and Linux
+
+Clone the repository, then run the script from the configured status-line command. Set the command in `~/.claude/settings.json` and ensure Node.js and Git are available on `PATH` in the shell that launches Claude Code.
+
+```bash
+git clone https://github.com/omarbadrJr/claude-code-statusbar.git ~/claude-code-statusbar
+printf '%s\n' '{"model":{"display_name":"claude"},"cwd":"/tmp/demo"}' | node /absolute/path/to/claude-code-statusbar/index.js
+```
+
+The same command works on Linux and macOS; replace `/tmp/demo` and the script path as needed.
+
+### Windows PowerShell
+
+Run the script with a Windows path, for example `node C:/Users/you/claude-code-statusbar/index.js`. Set the command in `%USERPROFILE%\.claude\settings.json`, preferably with forward slashes. Install Git for Windows and Node.js, then restart Claude Code after changing settings.
+
+```powershell
+git clone https://github.com/omarbadrJr/claude-code-statusbar.git "$HOME\claude-code-statusbar"
+'{"model":{"display_name":"claude"},"cwd":"C:\\Temp\\demo"}' | node C:/Users/you/claude-code-statusbar/index.js
+```
+
+### Agent verification checklist
+
+1. Run `node --check index.js`.
+2. Test minimal, full, empty, and malformed JSON input.
+3. Test from both a Git repository and a non-Git directory.
+4. Confirm that one ANSI-colored status line is emitted and the process exits cleanly.
 
 ## Usage
 
@@ -78,8 +105,10 @@ No configuration file needed. The script adapts to available data:
 - **Model/Effort/Thinking**: Reads from session JSON with sensible fallbacks
 - **Tokens**: Uses `context_window` fields, falls back to `usage` or `current_usage`
 - **Context %**: Calculated from tokens if `used_percentage` not provided
-- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain`
-- **Agents**: Reads `agents[]` array or count fields; falls back to `pgrep -f 'claude'`
+- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain`; branch count via `git branch --list`
+- **Agents**: Reads `agents[]`, `agent_count`, `subagents.count`, or `subagents.active`; otherwise counts filtered Claude processes using `ps`
+- **Memory**: Uses the current Node.js process RSS via `process.memoryUsage().rss()`
+- **Time**: Uses the local system clock and formats it as `HH:MM`
 
 ## Requirements
 
@@ -91,13 +120,13 @@ No configuration file needed. The script adapts to available data:
 
 1. Claude Code invokes the script for each status line update
 2. Script reads JSON from stdin
-3. Builds 7 segments with fallback chains for missing data
+3. Builds up to 8 segments with fallback chains for missing data
 4. Outputs ANSI-colored line to stdout
 5. Claude Code renders it in the status bar area
 
 ## Customization
 
-Edit `index.js` directly — it's a single ~200 line file with clear segment boundaries. Each segment is self-contained (lines 64-198).
+Edit `index.js` directly — it is a single script with clear, self-contained segment boundaries.
 
 Common customizations:
 - **Colors**: Modify the `c` object (lines 14-27)

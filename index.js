@@ -151,8 +151,22 @@ process.stdin.on('end', () => {
                 }
             }
 
+            // Count branches excluding main/master
+            const branchList = safeExec('git branch --list', cwd, 1500);
+            let otherBranches = 0;
+            if (branchList) {
+                for (const b of branchList.split('\n')) {
+                    const name = b.replace(/^[* ] +/, '').trim();
+                    if (name && name !== 'main' && name !== 'master') otherBranches++;
+                }
+            }
+
             // Branch name in bold cyan accent
             let gitStr = `🌿 ${paint(branch, c.cyan, c.bold)}`;
+            if (otherBranches > 0) {
+                const brLabel = otherBranches === 1 ? '1 branch' : `${otherBranches} branches`;
+                gitStr += ' ' + paint(`(${brLabel})`, c.dim);
+            }
             const indicators = [];
             if (staged > 0) indicators.push(paint(`+${staged}`, c.green));
             if (modified > 0) indicators.push(paint(`~${modified}`, c.yellow));
@@ -179,9 +193,17 @@ process.stdin.on('end', () => {
         } else if (agentCount != null) {
             count = Number(agentCount) || 0;
         } else {
-            const psOutput = safeExec("pgrep -f 'claude' | wc -l", cwd, 1500);
-            const psCount = parseInt(psOutput, 10) || 0;
-            count = Math.max(0, psCount - 1);
+            // Count only actual Claude Code CLI processes, excluding:
+            //  - Claude desktop app (Claude.app, Claude Helper)
+            //  - fcc wrapper scripts (fcc-server, fcc-claude)
+            //  - pgrep/grep themselves (using [c] trick)
+            //  - the statusline script itself
+            //  - crashpad helper processes
+            const psOutput = safeExec(
+                "ps axo command | grep -i '[c]laude' | grep -v 'Claude.app' | grep -v 'Claude Helper' | grep -v 'fcc' | grep -v 'free-claude-code' | grep -v 'statusline' | grep -v 'crashpad' | wc -l",
+                cwd, 1500
+            );
+            count = Math.max(0, parseInt(psOutput, 10) || 0);
         }
 
         const color = count === 0 ? c.gray : count <= 3 ? c.green : c.orange;
@@ -189,7 +211,14 @@ process.stdin.on('end', () => {
         segments.push(paint(`⚡ ${label}`, color));
     }
 
-    // ─── 7. Current Time (HH:MM) ─────────────────────────────────────────
+    // ─── 7. Memory Usage ──────────────────────────────────────────────────
+    {
+        const memMB = Math.round(process.memoryUsage.rss() / 1024 / 1024);
+        const color = memMB < 100 ? c.green : memMB < 256 ? c.yellow : c.red;
+        segments.push(paint(`💾 ${memMB}MB`, color));
+    }
+
+    // ─── 8. Current Time (HH:MM) ─────────────────────────────────────────
     {
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, '0');
