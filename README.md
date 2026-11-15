@@ -5,7 +5,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 ## Preview
 
 ```
-🤖 claude-opus-5-5 (high)  📁 Claude-Code-StatusBar  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) ~2  ⚡ 2 agents  💾 3MB  🕒 21:27
+🤖 claude-opus-5-5 (high)  📁 Claude-Code-StatusBar  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) ~2  ⚡ 2 agents  💾 230MB  🕒 21:27
 ```
 
 > Preview generated from a real run. Memory shows child process RSS (~3MB) since test runs outside Claude CLI; under real usage it shows parent process (typically 200–600MB). Git status `~2` indicates two modified files. Thinking budget renders as e.g. `8K thinking`.
@@ -19,9 +19,9 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
 | 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) file counts (deduplicated); untracked expands directories |
-| ⚡ **Agents** | Running subagent count (from session data or process inspection) |
+| ⚡ **Agents** | Running subagent count (from session data or process inspection); segment only appears when subagents are active |
 | 💾 **Memory** | Parent process (Claude CLI) RSS with color coding (green <200MB, yellow <500MB, red ≥500MB); falls back to child process on Windows |
-| 🕒 **Time** | Current time in HH:MM format |
+| 🕒 **Time** | Current time in HH:MM , 24H format |
 
 ## Installation
 
@@ -37,8 +37,6 @@ Clone or copy the repository to a permanent location, then add the status-line o
 }
 ```
 
-> **Note**: The path must not contain `claude` (see BUG-1) or the agent segment will count the status line itself.
-
 ### Option 2: Project-local
 
 Add to your project's `.claude/settings.json`:
@@ -50,8 +48,6 @@ Add to your project's `.claude/settings.json`:
   }
 }
 ```
-
-> **Note**: The path must not contain `claude` (see BUG-1) or the agent segment will count the status line itself.
 
 ## Agent Setup by Operating System
 
@@ -68,8 +64,6 @@ printf '%s\n' '{"model":{"display_name":"claude"},"cwd":"/tmp/demo"}' | node /ab
 
 The same command works on Linux and macOS; replace `/tmp/demo` and the script path as needed.
 
-> **Note**: Clone to a directory without `claude` in the name (e.g., `~/claude-statusbar`) to avoid BUG-1 where the agent segment counts the status line itself.
-
 ### Windows PowerShell
 
 Run the script with a Windows path, for example `node C:/Users/you/claude-statusbar/index.js`. Set the command in `%USERPROFILE%\.claude\settings.json`, preferably with forward slashes. Install Git for Windows and Node.js, then restart Claude Code after changing settings.
@@ -78,8 +72,6 @@ Run the script with a Windows path, for example `node C:/Users/you/claude-status
 git clone https://github.com/omarbadrJr/claude-code-statusbar.git "$HOME\claude-statusbar"
 '{"model":{"display_name":"claude"},"cwd":"C:\\Temp\\demo"}' | node C:/Users/you/claude-statusbar/index.js
 ```
-
-> **Note**: Clone to a directory without `claude` in the name to avoid BUG-1 where the agent segment counts the status line itself.
 
 ### Agent verification checklist
 

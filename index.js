@@ -217,22 +217,30 @@ process.stdin.on('end', () => {
         } else if (agentCount != null) {
             count = Number(agentCount) || 0;
         } else {
-            // Count only actual Claude Code CLI processes, excluding:
-            //  - Claude desktop app (Claude.app, Claude Helper)
-            //  - fcc wrapper scripts (fcc-server, fcc-claude)
-            //  - pgrep/grep themselves (using [c] trick)
-            //  - the statusline script itself
-            //  - crashpad helper processes
+            // Count only direct children of the parent Claude CLI process (real subagents)
+            // Exclude self (statusline) and parent (Claude CLI); return null if unable to determine
+            const ppid = process.ppid;
+            const myPid = process.pid;
+
             const psOutput = safeExec(
-                "ps axo command | grep -i '[c]laude' | grep -v 'Claude.app' | grep -v 'Claude Helper' | grep -v 'fcc' | grep -v 'free-claude-code' | grep -v 'statusline' | grep -v 'crashpad' | wc -l",
+                `ps -A -o pid=,ppid= | awk -v base=${ppid} -v me=${myPid} '$2==base && $1!=me' | wc -l`,
                 cwd, 1500
             );
-            count = Math.max(0, parseInt(psOutput, 10) || 0);
+
+            const parsed = parseInt(psOutput.trim(), 10);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+                count = parsed;
+            } else {
+                count = null;  // Signal to skip segment
+            }
         }
 
-        const color = count === 0 ? c.gray : count <= 3 ? c.green : c.orange;
-        const label = count === 1 ? '1 agent' : `${count} agents`;
-        segments.push(paint(`⚡ ${label}`, color));
+        if (count !== null && count > 0) {
+            const color = count <= 3 ? c.green : c.orange;
+            const label = count === 1 ? '1 agent' : `${count} agents`;
+            segments.push(paint(`⚡ ${label}`, color));
+        }
+        // count === 0 or count === null → omit segment
     }
 
     // ─── 7. Memory Usage (Parent Process) ──────────────────────────────────
