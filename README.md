@@ -5,14 +5,16 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 ## Preview
 
 ```
-🤖 claude-Fable-5 (high)  📁 my-project  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) +1 ~2 ?3  ⚡ 2 agents  💾 345MB  🕒 14:32
+🤖 claude-opus-5-5 (high)  📁 Claude-Code-StatusBar  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) ~2  ⚡ 2 agents  💾 3MB  🕒 21:27
 ```
+
+> Preview generated from a real run. Memory shows child process RSS (~3MB) since test runs outside Claude CLI; under real usage it shows parent process (typically 200–600MB). Git status `~2` indicates two modified files. Thinking budget renders as e.g. `8K thinking`.
 
 ## Features
 
 | Segment | Description |
 |---------|-------------|
-| 🤖 **Model** | Current model name with effort level or thinking budget |
+| 🤖 **Model** | Current model name with effort level or thinking status (enabled/budget) |
 | 📁 **Working Directory** | Basename of the current working directory |
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
@@ -30,10 +32,12 @@ Clone or copy the repository to a permanent location, then add the status-line o
 ```json
 {
   "statusLine": {
-    "command": "node /absolute/path/to/claude-code-statusbar/index.js"
+    "command": "node /absolute/path/to/claude-statusbar/index.js"
   }
 }
 ```
+
+> **Note**: The path must not contain `claude` (see BUG-1) or the agent segment will count the status line itself.
 
 ### Option 2: Project-local
 
@@ -42,10 +46,12 @@ Add to your project's `.claude/settings.json`:
 ```json
 {
   "statusLine": {
-    "command": "node /full/path/to/claude-code-statusbar/index.js"
+    "command": "node /full/path/to/claude-statusbar/index.js"
   }
 }
 ```
+
+> **Note**: The path must not contain `claude` (see BUG-1) or the agent segment will count the status line itself.
 
 ## Agent Setup by Operating System
 
@@ -56,20 +62,24 @@ Use an absolute path to `index.js` in Claude Code settings. Configure `~/.claude
 Clone the repository, then run the script from the configured status-line command. Set the command in `~/.claude/settings.json` and ensure Node.js and Git are available on `PATH` in the shell that launches Claude Code.
 
 ```bash
-git clone https://github.com/omarbadrJr/claude-code-statusbar.git ~/claude-code-statusbar
-printf '%s\n' '{"model":{"display_name":"claude"},"cwd":"/tmp/demo"}' | node /absolute/path/to/claude-code-statusbar/index.js
+git clone https://github.com/omarbadrJr/claude-code-statusbar.git ~/claude-statusbar
+printf '%s\n' '{"model":{"display_name":"claude"},"cwd":"/tmp/demo"}' | node /absolute/path/to/claude-statusbar/index.js
 ```
 
 The same command works on Linux and macOS; replace `/tmp/demo` and the script path as needed.
 
+> **Note**: Clone to a directory without `claude` in the name (e.g., `~/claude-statusbar`) to avoid BUG-1 where the agent segment counts the status line itself.
+
 ### Windows PowerShell
 
-Run the script with a Windows path, for example `node C:/Users/you/claude-code-statusbar/index.js`. Set the command in `%USERPROFILE%\.claude\settings.json`, preferably with forward slashes. Install Git for Windows and Node.js, then restart Claude Code after changing settings.
+Run the script with a Windows path, for example `node C:/Users/you/claude-statusbar/index.js`. Set the command in `%USERPROFILE%\.claude\settings.json`, preferably with forward slashes. Install Git for Windows and Node.js, then restart Claude Code after changing settings.
 
 ```powershell
-git clone https://github.com/omarbadrJr/claude-code-statusbar.git "$HOME\claude-code-statusbar"
-'{"model":{"display_name":"claude"},"cwd":"C:\\Temp\\demo"}' | node C:/Users/you/claude-code-statusbar/index.js
+git clone https://github.com/omarbadrJr/claude-code-statusbar.git "$HOME\claude-statusbar"
+'{"model":{"display_name":"claude"},"cwd":"C:\\Temp\\demo"}' | node C:/Users/you/claude-statusbar/index.js
 ```
+
+> **Note**: Clone to a directory without `claude` in the name to avoid BUG-1 where the agent segment counts the status line itself.
 
 ### Agent verification checklist
 
@@ -105,14 +115,14 @@ No configuration file needed. The script adapts to available data:
 - **Model/Effort/Thinking**: Reads from session JSON with sensible fallbacks
 - **Tokens**: Uses `context_window` fields, falls back to `usage` or `current_usage`
 - **Context %**: Calculated from tokens if `used_percentage` not provided
-- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain --untracked-files=all` (file-deduplicated); branch count via `git branch --list`
+- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git --no-optional-locks status --porcelain --untracked-files=all` (file-deduplicated); branch count via `git branch --list`
 - **Agents**: Reads `agents[]`, `agent_count`, `subagents.count`, or `subagents.active`; otherwise counts filtered Claude processes using `ps`
 - **Memory**: Reads parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>` on macOS/Linux; falls back to child process RSS on Windows. Color thresholds: green <200MB, yellow <500MB, red ≥500MB. Displays in MB or GB.
 - **Time**: Uses the local system clock and formats it as `HH:MM`
 
 ## Requirements
 
-- Node.js 18+ (for `execSync` timeout support)
+- Node.js 18+ (tested; `process.memoryUsage.rss()` requires Node 15.6+)
 - Git (for branch/status display)
 - Claude Code (provides stdin JSON)
 

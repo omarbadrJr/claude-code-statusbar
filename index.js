@@ -85,7 +85,8 @@ process.stdin.on('end', () => {
         const thinkingBudget = get(data, 'model.thinking') || get(data, 'model.thinking_budget');
 
         if (thinkingBudget) {
-            parts.push('thinking');
+            const tb = Number(thinkingBudget);
+            parts.push(Number.isFinite(tb) && tb > 0 ? `${formatTokens(tb)} thinking` : 'thinking');
         } else if (effortLevel) {
             parts.push(effortLevel);
         }
