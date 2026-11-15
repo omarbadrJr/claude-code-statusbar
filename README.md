@@ -5,7 +5,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 ## Preview
 
 ```
-🤖 claude-opus-5-5 (high)  📁 Claude-Code-StatusBar  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) ~2  ⚡ 2 agents  💾 3MB  🕒 21:27
+🤖 claude-opus-5-5 (high)  📁 Claude-Code-StatusBar  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) ~2  ⚡ 2 agents  💾 230MB  🕒 21:27
 ```
 
 > Preview generated from a real run. Memory shows child process RSS (~3MB) since test runs outside Claude CLI; under real usage it shows parent process (typically 200–600MB). Git status `~2` indicates two modified files. Thinking budget renders as e.g. `8K thinking`.
@@ -19,9 +19,9 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
 | 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) file counts (deduplicated); untracked expands directories |
-| ⚡ **Agents** | Running subagent count (from session data, or process inspection counting only children of parent Claude CLI; omits segment if undetermined) |
+| ⚡ **Agents** | Running subagent count (from session data or process inspection); segment only appears when subagents are active |
 | 💾 **Memory** | Parent process (Claude CLI) RSS with color coding (green <200MB, yellow <500MB, red ≥500MB); falls back to child process on Windows |
-| 🕒 **Time** | Current time in HH:MM format |
+| 🕒 **Time** | Current time in HH:MM , 24H format |
 
 ## Installation
 

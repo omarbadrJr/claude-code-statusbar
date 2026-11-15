@@ -145,7 +145,9 @@ rename the segment to "claude processes" if the machine-wide count is actually w
 
 #### Resolution (2026-11-15)
 
-Fixed by replacing the `ps | grep` pipeline with PID/PPID filtering (`ps -A -o pid=,ppid= | awk -v base=${ppid} -v me=${myPid} '$2==base && $1!=me'`). Now counts only direct children of the parent Claude CLI process (real subagents), excluding self and parent. Returns `null` on failure so the segment is omitted (consistent with git/agents degradation behavior). The `⚡ 0 agents` (gray) state is now reachable when no subagents are running.
+Fixed by replacing the `ps | grep` pipeline with PID/PPID filtering (`ps -A -o pid=,ppid= | awk -v base=${ppid} -v me=${myPid} '$2==base && $1!=me'`). Now counts only direct children of the parent Claude CLI process (real subagents), excluding self and parent. Returns `null` on failure so the segment is omitted (consistent with git/agents degradation behavior).
+
+**Follow-up (2026-11-15):** Segment now only appears when count > 0. When no subagents are running (count === 0 from session JSON or fallback), the segment is omitted entirely — no "0 agents" display.
 
 ---
 

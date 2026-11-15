@@ -36,7 +36,7 @@ This is a **custom status line for Claude Code** — a single Node.js script (`i
 3. **Usage (Tokens)** — input↓ output↑ or total tokens
 4. **Context Window** — percentage with color coding (green <50%, yellow <80%, red ≥80%)
 5. **Git** — branch name + other branch count + staged (+), modified (~), untracked (?) **file** counts via `git --no-optional-locks status --porcelain --untracked-files=all` and `git branch --list`
-6. **Running Agents** — count from session data (`agents[]`, `agent_count`, `subagents.count`, `subagents.active`), or process inspection counting only direct children of parent Claude CLI (real subagents); omits segment if count cannot be determined
+6. **Running Agents** — count from session data (`agents[]`, `agent_count`, `subagents.count`, `subagents.active`) or process inspection (children of parent CLI); **segment only appears when count > 0**
 7. **Memory Usage** — parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>`; color coding: green <200MB, yellow <500MB, red ≥500MB; displays in MB or GB (≥1000MB); Windows falls back to child process
 8. **Current Time** — HH:MM format
 
@@ -75,7 +75,7 @@ The script reads these fields from stdin JSON (with fallbacks):
 | Git Branch | `workspace.git_branch` | `git branch --show-current` |
 | Git Status | — | `git --no-optional-locks status --porcelain --untracked-files=all` (file-deduplicated) |
 | Git Branch Count | — | `git branch --list` |
-| Agents | `agents[]`, `agent_count`, `subagents.count`, `subagents.active` | `ps -A -o pid=,ppid=` filtered to children of parent PID, excluding self; omits segment on failure |
+| Agents | `agents[]`, `agent_count`, `subagents.count`, `subagents.active` | `ps -A -o pid=,ppid=` filtered to children of parent PID, excluding self; omits segment on failure or zero count |
 | Memory | — | `ps -o rss= -p <ppid>` (parent); `process.memoryUsage.rss()` (fallback) |
 
 ## Development Conventions

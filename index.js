@@ -235,13 +235,12 @@ process.stdin.on('end', () => {
             }
         }
 
-        if (count === null) {
-            // Omit segment when count cannot be determined (consistent with git/agents degradation)
-        } else {
-            const color = count === 0 ? c.gray : count <= 3 ? c.green : c.orange;
+        if (count !== null && count > 0) {
+            const color = count <= 3 ? c.green : c.orange;
             const label = count === 1 ? '1 agent' : `${count} agents`;
             segments.push(paint(`⚡ ${label}`, color));
         }
+        // count === 0 or count === null → omit segment
     }
 
     // ─── 7. Memory Usage (Parent Process) ──────────────────────────────────
