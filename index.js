@@ -146,22 +146,32 @@ process.stdin.on('end', () => {
 
         if (branch) {
             // Don't trim: leading space in git porcelain represents unstaged/worktree status!
-            const porcelain = safeExec('git status --porcelain', cwd, 2000, false);
+            // Use --untracked-files=all to expand untracked directories to individual files
+            const porcelain = safeExec('git --no-optional-locks status --porcelain --untracked-files=all', cwd, 2000, false);
             let staged = 0, modified = 0, untracked = 0;
 
             if (porcelain) {
+                const stagedFiles = new Set();
+                const modifiedFiles = new Set();
+                const untrackedFiles = new Set();
+
                 for (const line of porcelain.split('\n')) {
-                    if (!line || line.length < 2) continue;
-                    const x = line[0]; // index (staged)
-                    const y = line[1]; // worktree (modified)
+                    if (line.length < 4) continue;  // "XY path"
+                    const x = line[0];  // index (staged)
+                    const y = line[1];  // worktree (modified)
+                    const path = line.slice(3);
 
                     if (x === '?' && y === '?') {
-                        untracked++;
+                        untrackedFiles.add(path);
                     } else {
-                        if (x !== ' ') staged++;
-                        if (y !== ' ') modified++;
+                        if (x !== ' ') stagedFiles.add(path);
+                        if (y !== ' ') modifiedFiles.add(path);
                     }
                 }
+
+                staged = stagedFiles.size;
+                modified = modifiedFiles.size;
+                untracked = untrackedFiles.size;
             }
 
             // Count branches excluding main/master
