@@ -18,7 +18,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 📁 **Working Directory** | Basename of the current working directory |
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
-| 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) file counts (deduplicated); untracked expands directories |
+| 🌿 **Git** | Branch name (or short SHA on detached HEAD), non-main branch count, and staged (+), modified (~), untracked (?) file counts (deduplicated); untracked expands directories; works on detached HEAD |
 | ⚡ **Agents** | Running subagent count (from session data or process inspection); segment only appears when subagents are active |
 | 💾 **Memory** | Parent process (Claude CLI) RSS with color coding (green <200MB, yellow <500MB, red ≥500MB); falls back to child process on Windows |
 | 🕒 **Time** | Current time in HH:MM , 24H format |
