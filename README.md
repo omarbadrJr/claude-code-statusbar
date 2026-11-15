@@ -5,7 +5,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 ## Preview
 
 ```
-🤖 claude-Fable-5 (high)  📁 my-project  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) +1 ~2 ?3  ⚡ 2 agents  💾 45MB  🕒 14:32
+🤖 claude-Fable-5 (high)  📁 my-project  📊 12.3K↓ 4.1K↑  🧠 42% Context  🌿 main (2 branches) +1 ~2 ?3  ⚡ 2 agents  💾 345MB  🕒 14:32
 ```
 
 ## Features
@@ -18,7 +18,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
 | 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) counts |
 | ⚡ **Agents** | Running subagent count (from session data or process inspection) |
-| 💾 **Memory** | Node.js process RSS in MB with color coding (green <100MB, yellow <256MB, red ≥256MB) |
+| 💾 **Memory** | Parent process (Claude CLI) RSS with color coding (green <200MB, yellow <500MB, red ≥500MB); falls back to child process on Windows |
 | 🕒 **Time** | Current time in HH:MM format |
 
 ## Installation
@@ -107,7 +107,7 @@ No configuration file needed. The script adapts to available data:
 - **Context %**: Calculated from tokens if `used_percentage` not provided
 - **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain`; branch count via `git branch --list`
 - **Agents**: Reads `agents[]`, `agent_count`, `subagents.count`, or `subagents.active`; otherwise counts filtered Claude processes using `ps`
-- **Memory**: Uses the current Node.js process RSS via `process.memoryUsage().rss()`
+- **Memory**: Reads parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>` on macOS/Linux; falls back to child process RSS on Windows. Color thresholds: green <200MB, yellow <500MB, red ≥500MB. Displays in MB or GB.
 - **Time**: Uses the local system clock and formats it as `HH:MM`
 
 ## Requirements

@@ -50,6 +50,19 @@ function safeExec(cmd, cwd, timeout = 2000, trim = true) {
     }
 }
 
+function getParentMemoryMB() {
+    if (process.platform === 'win32') return null;
+    try {
+        const ppid = process.ppid;
+        const rssKb = safeExec(`ps -o rss= -p ${ppid}`, process.cwd(), 500);
+        if (!rssKb) return null;
+        const mb = Math.round(Number(rssKb) / 1024);
+        return Number.isFinite(mb) && mb > 0 ? mb : null;
+    } catch {
+        return null;
+    }
+}
+
 // ── Read stdin ──────────────────────────────────────────────────────────────
 let input = '';
 process.stdin.setEncoding('utf-8');
@@ -211,11 +224,18 @@ process.stdin.on('end', () => {
         segments.push(paint(`⚡ ${label}`, color));
     }
 
-    // ─── 7. Memory Usage ──────────────────────────────────────────────────
+    // ─── 7. Memory Usage (Parent Process) ──────────────────────────────────
     {
-        const memMB = Math.round(process.memoryUsage.rss() / 1024 / 1024);
-        const color = memMB < 100 ? c.green : memMB < 256 ? c.yellow : c.red;
-        segments.push(paint(`💾 ${memMB}MB`, color));
+        let memMB = getParentMemoryMB();
+
+        if (memMB == null) {
+            // Fallback: child process memory (always ~13MB, no meaningful thresholds)
+            memMB = Math.round(process.memoryUsage.rss() / 1024 / 1024);
+        }
+
+        const color = memMB < 200 ? c.green : memMB < 500 ? c.yellow : c.red;
+        const label = memMB >= 1000 ? `${(memMB / 1024).toFixed(1)}GB` : `${memMB}MB`;
+        segments.push(paint(`💾 ${label}`, color));
     }
 
     // ─── 8. Current Time (HH:MM) ─────────────────────────────────────────
