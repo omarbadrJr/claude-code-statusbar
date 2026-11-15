@@ -27,6 +27,7 @@ const c = {
 };
 
 function paint(text, ...styles) {
+    if (!useColor || styles.length === 0) return text;
     return styles.join('') + text + c.reset;
 }
 
@@ -49,6 +50,10 @@ function safeExec(cmd, cwd, timeout = 2000, trim = true) {
         return '';
     }
 }
+
+// ── Color detection ───────────────────────────────────────────────────────────
+// NO_COLOR with any value (including empty string) disables colors per spec
+const useColor = process.env.NO_COLOR === undefined && process.stdout.isTTY;
 
 function getParentMemoryMB() {
     if (process.platform === 'win32') return null;
@@ -275,5 +280,6 @@ process.stdin.on('end', () => {
     }
 
     // ── Render ────────────────────────────────────────────────────────────
-    console.log(segments.join(paint('  ', c.dim)));
+    const sep = useColor ? paint('  ', c.dim) : '  ';
+    console.log(segments.join(sep));
 });
