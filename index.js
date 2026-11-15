@@ -145,11 +145,21 @@ process.stdin.on('end', () => {
             || safeExec('git branch --show-current', cwd)
             || '';
 
-        if (branch) {
+        // Fallback to short SHA on detached HEAD (git branch --show-current returns empty)
+        let branchDisplay = branch;
+        if (!branchDisplay) {
+            const shortSha = safeExec('git rev-parse --short HEAD', cwd, 1000);
+            if (shortSha) branchDisplay = shortSha;
+        }
+
+        // Compute status REGARDLESS of branchDisplay (git status works on detached HEAD)
+        let staged = 0, modified = 0, untracked = 0;
+        let otherBranches = 0;
+
+        if (branchDisplay) {
             // Don't trim: leading space in git porcelain represents unstaged/worktree status!
             // Use --untracked-files=all to expand untracked directories to individual files
             const porcelain = safeExec('git --no-optional-locks status --porcelain --untracked-files=all', cwd, 2000, false);
-            let staged = 0, modified = 0, untracked = 0;
 
             if (porcelain) {
                 const stagedFiles = new Set();
@@ -177,7 +187,6 @@ process.stdin.on('end', () => {
 
             // Count branches excluding main/master
             const branchList = safeExec('git branch --list', cwd, 1500);
-            let otherBranches = 0;
             if (branchList) {
                 for (const b of branchList.split('\n')) {
                     const name = b.replace(/^[* ] +/, '').trim();
@@ -185,8 +194,8 @@ process.stdin.on('end', () => {
                 }
             }
 
-            // Branch name in bold cyan accent
-            let gitStr = `🌿 ${paint(branch, c.cyan, c.bold)}`;
+            // Branch name (or short SHA) in bold cyan accent
+            let gitStr = `🌿 ${paint(branchDisplay, c.cyan, c.bold)}`;
             if (otherBranches > 0) {
                 const brLabel = otherBranches === 1 ? '1 branch' : `${otherBranches} branches`;
                 gitStr += ' ' + paint(`(${brLabel})`, c.dim);
