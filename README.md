@@ -16,7 +16,7 @@ A custom status line for [Claude Code](https://claude.com/claude-code) that disp
 | 📁 **Working Directory** | Basename of the current working directory |
 | 📊 **Tokens** | Input/output token counts (or total) with compact K/M notation |
 | 🧠 **Context Window** | Percentage used with color coding (green <50%, yellow <80%, red ≥80%) |
-| 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) counts |
+| 🌿 **Git** | Branch name, non-main branch count, and staged (+), modified (~), untracked (?) file counts (deduplicated); untracked expands directories |
 | ⚡ **Agents** | Running subagent count (from session data or process inspection) |
 | 💾 **Memory** | Parent process (Claude CLI) RSS with color coding (green <200MB, yellow <500MB, red ≥500MB); falls back to child process on Windows |
 | 🕒 **Time** | Current time in HH:MM format |
@@ -105,7 +105,7 @@ No configuration file needed. The script adapts to available data:
 - **Model/Effort/Thinking**: Reads from session JSON with sensible fallbacks
 - **Tokens**: Uses `context_window` fields, falls back to `usage` or `current_usage`
 - **Context %**: Calculated from tokens if `used_percentage` not provided
-- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain`; branch count via `git branch --list`
+- **Git**: Uses `workspace.git_branch` or runs `git branch --show-current`; status via `git status --porcelain --untracked-files=all` (file-deduplicated); branch count via `git branch --list`
 - **Agents**: Reads `agents[]`, `agent_count`, `subagents.count`, or `subagents.active`; otherwise counts filtered Claude processes using `ps`
 - **Memory**: Reads parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>` on macOS/Linux; falls back to child process RSS on Windows. Color thresholds: green <200MB, yellow <500MB, red ≥500MB. Displays in MB or GB.
 - **Time**: Uses the local system clock and formats it as `HH:MM`
