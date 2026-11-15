@@ -111,6 +111,7 @@ No configuration file needed. The script adapts to available data:
 - **Agents**: Reads `agents[]`, `agent_count`, `subagents.count`, or `subagents.active`; otherwise counts filtered Claude processes using `ps`
 - **Memory**: Reads parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>` on macOS/Linux; falls back to child process RSS on Windows. Color thresholds: green <200MB, yellow <500MB, red ≥500MB. Displays in MB or GB.
 - **Time**: Uses the local system clock and formats it as `HH:MM`
+- **Colors**: Respects `NO_COLOR` environment variable and non-TTY output (pipes, files) — emits plain text without ANSI codes
 
 ## Requirements
 
