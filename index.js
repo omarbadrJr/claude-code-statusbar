@@ -146,9 +146,23 @@ process.stdin.on('end', () => {
 
     // ─── 5. Git: Branch + Staged/Modified/Untracked (Right after Context) ──
     {
-        const branch = get(data, 'workspace.git_branch')
-            || safeExec('git branch --show-current', cwd)
-            || '';
+        // Combine three git calls into one: branch --show-current, status --porcelain, for-each-ref
+        // Output format: BRANCH_NAME|||PORCELAIN_OUTPUT|||BRANCH_LIST
+        const combined = safeExec(
+            'git branch --show-current && echo "|||" && git --no-optional-locks -c core.fsmonitor=false status --porcelain --untracked-files=all && echo "|||" && git for-each-ref --format="%(refname:short)" refs/heads',
+            cwd, 3000, false
+        );
+
+        let branch = get(data, 'workspace.git_branch') || '';
+        let porcelain = '';
+        let branchList = '';
+
+        if (combined) {
+            const parts = combined.split('|||');
+            branch = parts[0]?.trim() || branch;
+            porcelain = parts[1] || '';
+            branchList = parts[2] || '';
+        }
 
         // Fallback to short SHA on detached HEAD (git branch --show-current returns empty)
         let branchDisplay = branch;
@@ -164,8 +178,6 @@ process.stdin.on('end', () => {
         if (branchDisplay) {
             // Don't trim: leading space in git porcelain represents unstaged/worktree status!
             // Use --untracked-files=all to expand untracked directories to individual files
-            const porcelain = safeExec('git --no-optional-locks -c core.fsmonitor=false status --porcelain --untracked-files=all', cwd, 2000, false);
-
             if (porcelain) {
                 const stagedFiles = new Set();
                 const modifiedFiles = new Set();
@@ -190,12 +202,11 @@ process.stdin.on('end', () => {
                 untracked = untrackedFiles.size;
             }
 
-            // Count branches excluding main/master
-            const branchList = safeExec('git branch --list', cwd, 1500);
+            // Count branches excluding main/master (from for-each-ref output)
             if (branchList) {
-                for (const b of branchList.split('\n')) {
-                    const name = b.replace(/^[* ] +/, '').trim();
-                    if (name && name !== 'main' && name !== 'master') otherBranches++;
+                for (const name of branchList.split('\n')) {
+                    const trimmed = name.trim();
+                    if (trimmed && trimmed !== 'main' && trimmed !== 'master') otherBranches++;
                 }
             }
 
@@ -224,30 +235,14 @@ process.stdin.on('end', () => {
         const agentCount = get(data, 'agent_count')
             ?? get(data, 'subagents.count')
             ?? get(data, 'subagents.active');
-        let count = 0;
+        let count = null;
 
         if (Array.isArray(agentsArr)) {
             count = agentsArr.length;
         } else if (agentCount != null) {
             count = Number(agentCount) || 0;
-        } else {
-            // Count only direct children of the parent Claude CLI process (real subagents)
-            // Exclude self (statusline) and parent (Claude CLI); return null if unable to determine
-            const ppid = process.ppid;
-            const myPid = process.pid;
-
-            const psOutput = safeExec(
-                `ps -A -o pid=,ppid= | awk -v base=${ppid} -v me=${myPid} '$2==base && $1!=me' | wc -l`,
-                cwd, 1500
-            );
-
-            const parsed = parseInt(psOutput.trim(), 10);
-            if (Number.isFinite(parsed) && parsed >= 0) {
-                count = parsed;
-            } else {
-                count = null;  // Signal to skip segment
-            }
         }
+        // No ps fallback — segment omitted when no session data provided
 
         if (count !== null && count > 0) {
             const color = count <= 3 ? c.green : c.orange;
