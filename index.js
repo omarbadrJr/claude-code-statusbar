@@ -129,19 +129,36 @@ process.stdin.on('end', () => {
 
     // ─── 4. Context Window ────────────────────────────────────────────────
     {
-        let pct = get(data, 'context_window.used_percentage')
-            ?? get(data, 'current_usage.context_window_pct');
+        // Check if any valid context data source exists
+        const hasContextData = get(data, 'context_window.used_percentage') != null
+            || get(data, 'current_usage.context_window_pct') != null
+            || (get(data, 'context_window.context_window_size', 0) > 0);
 
-        if (pct == null) {
-            const used = (get(data, 'context_window.total_input_tokens', 0) || 0)
-                + (get(data, 'context_window.total_output_tokens', 0) || 0);
-            const total = get(data, 'context_window.context_window_size', 0) || 0;
-            pct = total > 0 ? (used / total) * 100 : 0;
+        if (!hasContextData) {
+            // Skip segment entirely when no context data available (matches git/agents behavior)
+        } else {
+            let pct = get(data, 'context_window.used_percentage')
+                ?? get(data, 'current_usage.context_window_pct');
+
+            if (pct == null) {
+                const used = (get(data, 'context_window.total_input_tokens', 0) || 0)
+                    + (get(data, 'context_window.total_output_tokens', 0) || 0);
+                const total = get(data, 'context_window.context_window_size', 0) || 0;
+                if (total > 0) {
+                    pct = (used / total) * 100;
+                }
+            }
+
+            // Validate: must be a finite number (reject empty string, null, NaN, etc.)
+            const numPct = Number(pct);
+            if (pct != null && pct !== '' && Number.isFinite(numPct)) {
+                // Clamp to 0-100 range
+                const rounded = Math.min(100, Math.max(0, Math.round(numPct)));
+                const color = rounded < 50 ? c.green : rounded < 80 ? c.yellow : c.red;
+                segments.push(paint(`🧠 ${rounded}% Context`, color, c.bold));
+            }
+            // Non-finite or invalid → skip segment
         }
-
-        const rounded = Math.round(Number(pct) || 0);
-        const color = rounded < 50 ? c.green : rounded < 80 ? c.yellow : c.red;
-        segments.push(paint(`🧠 ${rounded}% Context`, color, c.bold));
     }
 
     // ─── 5. Git: Branch + Staged/Modified/Untracked (Right after Context) ──
