@@ -164,7 +164,7 @@ process.stdin.on('end', () => {
         if (branchDisplay) {
             // Don't trim: leading space in git porcelain represents unstaged/worktree status!
             // Use --untracked-files=all to expand untracked directories to individual files
-            const porcelain = safeExec('git --no-optional-locks status --porcelain --untracked-files=all', cwd, 2000, false);
+            const porcelain = safeExec('git --no-optional-locks -c core.fsmonitor=false status --porcelain --untracked-files=all', cwd, 2000, false);
 
             if (porcelain) {
                 const stagedFiles = new Set();
