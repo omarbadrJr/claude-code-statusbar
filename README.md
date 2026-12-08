@@ -32,7 +32,9 @@ Clone or copy the repository to a permanent location, then add the status-line o
 ```json
 {
   "statusLine": {
-    "command": "node /absolute/path/to/claude-statusbar/index.js"
+    "type": "command",
+    "command": "node /absolute/path/to/claude-statusbar/index.js",
+    "refreshInterval": 5
   }
 }
 ```
@@ -44,7 +46,9 @@ Add to your project's `.claude/settings.json`:
 ```json
 {
   "statusLine": {
-    "command": "node /full/path/to/claude-statusbar/index.js"
+    "type": "command",
+    "command": "node /full/path/to/claude-statusbar/index.js",
+    "refreshInterval": 5
   }
 }
 ```
@@ -112,6 +116,11 @@ No configuration file needed. The script adapts to available data:
 - **Memory**: Reads parent process (Claude CLI) RSS via `ps -o rss= -p <ppid>` on macOS/Linux; falls back to child process RSS on Windows. Color thresholds: green <200MB, yellow <500MB, red ≥500MB. Displays in MB or GB.
 - **Time**: Uses the local system clock and formats it as `HH:MM`
 - **Colors**: Respects `NO_COLOR` environment variable and non-TTY output (pipes, files) — emits plain text without ANSI codes
+- **Context Window**: Falls back: `used_percentage` → `remaining_percentage` → `current_usage` (cache-aware) → `total_input_tokens`. Excludes `output_tokens` per spec.
+- **Debug/Display**:
+  - `DEBUG_CONTEXT=1` — logs source field to stderr
+  - `CONTEXT_SHOW_FREE=1` — shows "X% used (Y% free)" format
+- **Fresher updates**: Add `"refreshInterval": 5` to statusLine settings (re-runs every 5s)
 
 ## Requirements
 

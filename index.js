@@ -129,24 +129,56 @@ process.stdin.on('end', () => {
 
     // ─── 4. Context Window ────────────────────────────────────────────────
     {
-        // Check if any valid context data source exists
+        // Check if any valid context data source exists (per spec)
         const hasContextData = get(data, 'context_window.used_percentage') != null
-            || get(data, 'current_usage.context_window_pct') != null
+            || get(data, 'context_window.remaining_percentage') != null
             || (get(data, 'context_window.context_window_size', 0) > 0);
 
         if (!hasContextData) {
             // Skip segment entirely when no context data available (matches git/agents behavior)
         } else {
-            let pct = get(data, 'context_window.used_percentage')
-                ?? get(data, 'current_usage.context_window_pct');
+            let pct = get(data, 'context_window.used_percentage');
+            let source = 'used_percentage';
 
+            // Fallback 1: remaining_percentage (spec field)
             if (pct == null) {
-                const used = (get(data, 'context_window.total_input_tokens', 0) || 0)
-                    + (get(data, 'context_window.total_output_tokens', 0) || 0);
+                const remaining = get(data, 'context_window.remaining_percentage');
+                if (remaining != null && Number.isFinite(Number(remaining))) {
+                    pct = 100 - Number(remaining);
+                    source = 'remaining_percentage';
+                }
+            }
+
+            // Fallback 2: current_usage breakdown (spec-compliant, cache-aware)
+            // used_percentage = (input_tokens + cache_creation_input_tokens + cache_read_input_tokens) / context_window_size * 100
+            // EXCLUDES output_tokens per spec
+            if (pct == null) {
+                const cu = get(data, 'context_window.current_usage');
+                if (cu && cu != null) {
+                    const inputTotal = (cu.input_tokens || 0)
+                        + (cu.cache_creation_input_tokens || 0)
+                        + (cu.cache_read_input_tokens || 0);
+                    const total = get(data, 'context_window.context_window_size', 0) || 0;
+                    if (total > 0) {
+                        pct = (inputTotal / total) * 100;
+                        source = 'current_usage';
+                    }
+                }
+            }
+
+            // Fallback 3: legacy total_input_tokens (less accurate, no cache breakdown)
+            if (pct == null) {
+                const used = get(data, 'context_window.total_input_tokens', 0) || 0;
                 const total = get(data, 'context_window.context_window_size', 0) || 0;
                 if (total > 0) {
                     pct = (used / total) * 100;
+                    source = 'total_input_tokens';
                 }
+            }
+
+            // Debug: trace which source was used (enable with DEBUG_CONTEXT=1)
+            if (process.env.DEBUG_CONTEXT) {
+                console.error(`[context] source=${source} pct=${pct}`);
             }
 
             // Validate: must be a finite number (reject empty string, null, NaN, etc.)
@@ -155,7 +187,15 @@ process.stdin.on('end', () => {
                 // Clamp to 0-100 range
                 const rounded = Math.min(100, Math.max(0, Math.round(numPct)));
                 const color = rounded < 50 ? c.green : rounded < 80 ? c.yellow : c.red;
-                segments.push(paint(`🧠 ${rounded}% Context`, color, c.bold));
+
+                // Optional: show "X% used (Y% free)" format via CONTEXT_SHOW_FREE=1
+                if (process.env.CONTEXT_SHOW_FREE) {
+                    const freePct = 100 - rounded;
+                    const freeColor = freePct > 50 ? c.green : freePct > 20 ? c.yellow : c.red;
+                    segments.push(paint(`🧠 ${rounded}% used (${freePct}% free)`, color, c.bold));
+                } else {
+                    segments.push(paint(`🧠 ${rounded}% Context`, color, c.bold));
+                }
             }
             // Non-finite or invalid → skip segment
         }
